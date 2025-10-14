@@ -1,0 +1,95 @@
+X
+Y
+Z
+W
+
+C0, C1, C2, C3
+
+// Load
+XYZW0 = _mm_load_ps(Src + 0*16);
+XYZW1 = _mm_load_ps(Src + 1*16);
+XYZW2 = _mm_load_ps(Src + 2*16);
+XYZW3 = _mm_load_ps(Src + 3*16);
+
+// Deinterleave
+X, Y, Z, W
+{
+    XY01 = _mm_unpacklo_ps(XYZW0, XYZW1); // Y1X1Y0X0
+    ZW01 = _mm_unpackhi_ps(XYZW0, XYZW1); // W1Z1W0Z0
+    XY23 = _mm_unpacklo_ps(XYZW2, XYZW3);
+    ZW23 = _mm_unpackhi_ps(XYZW2, XYZW3);
+
+    X = unpacklo_ps(XY01, XY23); // X3X2X1X0
+    Y = unpackhi_ps(XY01, XY23);
+    Z = unpacklo_ps(ZW01, ZW23);
+    W = unpackhi_ps(ZW01, ZW23);
+}
+
+// Mul
+{
+    // C00 C10 C20 C30        C00 * X + C10 * Y + C20 * Z + C30 * W
+    // C01 C11 C21 C31  * V = C01 * X + C11 * Y + C21 * Z + C31 * W
+    // C02 C12 C22 C32        C02 * X + C12 * Y + C22 * Z + C32 * W
+    // C03 C13 C23 C33        C03 * X + C13 * Y + C23 * Z + C33 * W
+
+    C0 = _mm_load_ps(...);
+    C00 = _mm_permute_ps(C0, 0b00000000);
+    C01 = _mm_permute_ps(C0, 0b01010101);
+    C02 = _mm_permute_ps(C0, 0b10101010);
+    C03 = _mm_permute_ps(C0, 0b11111111);
+
+    XDST = mul_ps(C00, X);
+    YDST = mul_ps(C01, Y);
+    ZDST = mul_ps(C02, Z);
+    WDST = mul_ps(C03, W);
+
+    C1 = _mm_load_ps(...);
+    C10 = _mm_permute_ps(C1, 0b00000000);
+    C11 = _mm_permute_ps(C1, 0b01010101);
+    C12 = _mm_permute_ps(C1, 0b10101010);
+    C13 = _mm_permute_ps(C1, 0b11111111);
+
+    XDST = _mm_fmadd_ps(C10, Y, XDST);
+    YDST = _mm_fmadd_ps(C11, Y, XDST);
+    ZDST = _mm_fmadd_ps(C12, Y, XDST);
+    WDST = _mm_fmadd_ps(C13, Y, XDST);
+
+    C2 = _mm_load_ps(...);
+    C20 = _mm_permute_ps(C2, 0b00000000);
+    C21 = _mm_permute_ps(C2, 0b01010101);
+    C22 = _mm_permute_ps(C2, 0b10101010);
+    C23 = _mm_permute_ps(C2, 0b11111111);
+
+    XDST = _mm_fmadd_ps(C20, Z, XDST);
+    YDST = _mm_fmadd_ps(C21, Z, YDST);
+    ZDST = _mm_fmadd_ps(C22, Z, ZDST);
+    WDST = _mm_fmadd_ps(C23, Z, WDST);
+
+    C3 = _mm_load_ps(...);
+    C30 = _mm_permute_ps(C3, 0b00000000);
+    C31 = _mm_permute_ps(C3, 0b01010101);
+    C32 = _mm_permute_ps(C3, 0b10101010);
+    C33 = _mm_permute_ps(C3, 0b11111111);
+
+    XDST = _mm_fmadd_ps(C30, W, XDST);
+    YDST = _mm_fmadd_ps(C31, W, YDST);
+    ZDST = _mm_fmadd_ps(C32, W, ZDST);
+    WDST = _mm_fmadd_ps(C33, W, WDST);
+}
+
+// Interleave
+{
+    XZ0 = _mm_unpacklo_ps(X, Y); // Z1X1Z0X0
+    XZ1 = _mm_unpackhi_ps(X, Y); // Z3X3Z2X2
+    YW0 = _mm_unpacklo_ps(Z, W); // W1Y1W0Y0
+    YW1 = _mm_unpacklo_ps(Z, W); // W3Y3W2Y2
+
+    XYZW0 = _mm_unpacklo_ps(XZ0, YW0); // W0Z0Y0X0
+    XYZW1 = _mm_unpackhi_ps(XZ0, YW0);
+    XYZW2 = _mm_unpacklo_ps(XZ1, YW1);
+    XYZW3 = _mm_unpackhi_ps(XZ1, YW1);
+}
+_mm_store_ps(Dst + 0*16, XYZW0);
+_mm_store_ps(Dst + 1*16, XYZW0);
+_mm_store_ps(Dst + 2*16, XYZW0);
+_mm_store_ps(Dst + 3*16, XYZW0);
